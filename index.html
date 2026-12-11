@@ -1409,6 +1409,121 @@ const RedeemLog = () => {
   };
   return /* @__PURE__ */ React.createElement("div", { className: "hcard p-4 pt-5" }, /* @__PURE__ */ React.createElement("span", { className: "tape sage", "aria-hidden": "true" }), /* @__PURE__ */ React.createElement(SecTitle, { icon: "\u{1F4D2}", color: "#9fb38a" }, "\u514C\u63DB\u7D00\u9304"), list === null ? /* @__PURE__ */ React.createElement("p", { className: "text-[var(--muted)] m-0" }, "\u8B80\u53D6\u4E2D\u2026") : list.length === 0 ? /* @__PURE__ */ React.createElement("p", { className: "text-[var(--muted)] m-0" }, "\u9084\u6C92\u6709\u4EBA\u514C\u63DB\u904E\u3002") : /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5" }, list.map((r) => /* @__PURE__ */ React.createElement("div", { key: r.id, className: "dcard p-3 text-[14px]" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between" }, /* @__PURE__ */ React.createElement("span", { className: "text-[16px]" }, r.name || "\uFF08\u6C92\u5BEB\u540D\u5B57\uFF09"), /* @__PURE__ */ React.createElement("span", { className: "text-[var(--muted)]" }, fmt(r.createdAt))), /* @__PURE__ */ React.createElement("div", { className: "text-[var(--muted)] mt-0.5" }, (r.items || []).map((i) => `${i.name}\xD7${i.qty}`).join("\u3001")), (r.draws || []).length > 0 && /* @__PURE__ */ React.createElement("div", { className: "mt-0.5" }, "\u{1F3B2} \u62BD\u5230\uFF1A", r.draws.map((d) => d.prize).join("\u3001")), /* @__PURE__ */ React.createElement("div", { className: "text-right", style: { color: "var(--seal)" } }, "\u5171 ", r.total, " \u7AE0")))));
 };
+const studentsCol = () => collection(db, ...BASE, "students");
+const studentDoc = (id) => doc(db, ...BASE, "students", id);
+const stampReqCol = () => collection(db, ...BASE, "stampRequests");
+const stampReqDoc = (id) => doc(db, ...BASE, "stampRequests", id);
+const SITE_URL = "https://vanessa01210.github.io/crispyyyyytutor/passport/";
+const pinHash = async (code, pin) => {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`susu:${code}:${pin}`));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+};
+const fmtTime = (t) => {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const h = React.createElement;
+const StampQueue = () => {
+  const [list, setList] = useState(null);
+  const [showDone, setShowDone] = useState(false);
+  useEffect(() => onSnapshot(
+    query(stampReqCol(), orderBy("at", "desc"), limit(150)),
+    (s) => setList(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (e) => { console.error(e); setList("err"); }
+  ), []);
+  const mark = async (r, done) => {
+    try { await updateDoc(stampReqDoc(r.id), { done, doneAt: done ? Date.now() : 0 }); }
+    catch (e) { console.error(e); alert("更新失敗，請確認已用老師帳號登入。"); }
+  };
+  const pending = Array.isArray(list) ? list.filter((r) => !r.done) : [];
+  const done = Array.isArray(list) ? list.filter((r) => r.done).slice(0, 15) : [];
+  const total = pending.reduce((a, r) => a + (r.n || 0), 0);
+  const byKid = {};
+  pending.forEach((r) => { byKid[r.name || r.code] = (byKid[r.name || r.code] || 0) + (r.n || 0); });
+  return h("div", { className: "hcard p-4 pt-5" },
+    h("span", { className: "tape honey", "aria-hidden": "true" }),
+    h(SecTitle, { icon: "\u{1F36F}", color: "#e7c27d" }, "酥酥幣換章"),
+    h("p", { className: "text-[13px] text-[var(--muted)] m-0 mb-3" }, "孩子在酥酥護照用 500 酥酥幣換 1 個章（每週最多 10 個）。上課時在紙本集點卡蓋好，再按「已蓋章」。"),
+    list === null ? h("p", { className: "text-[var(--muted)] m-0" }, "讀取中…")
+    : list === "err" ? h("p", { className: "m-0", style: { color: "var(--seal)" } }, "讀不到換章清單，可能是 Firebase 規則還沒加上。")
+    : h(React.Fragment, null,
+      pending.length === 0 ? h("p", { className: "text-[var(--muted)] m-0" }, "目前沒有待蓋的章 \u{1F44D}")
+      : h(React.Fragment, null,
+        h("p", { className: "m-0 mb-2 text-[15px]" }, "待蓋章：共 ", h("b", { style: { color: "var(--pink-dark)", fontWeight: 400, fontSize: 20 } }, total), " 個（", Object.entries(byKid).map(([k, n]) => `${k} ${n}`).join("、"), "）"),
+        h("div", { className: "space-y-2" }, pending.map((r) => h("div", { key: r.id, className: "dcard p-3 flex items-center justify-between gap-2 text-[15px]" },
+          h("div", null, h("b", { style: { fontWeight: 400 } }, r.name || r.code), " ", h("span", { className: "text-[13px] text-[var(--muted)]" }, r.code), h("div", { className: "text-[13px] text-[var(--muted)]" }, fmtTime(r.at), "・花了 ", r.coins, " \u{1FA99}")),
+          h("div", { className: "flex items-center gap-2 shrink-0" }, h("span", { style: { fontSize: 20, color: "var(--pink-dark)" } }, r.n, " 章"), h("button", { className: "btn btn-pink !px-3 !py-1 text-sm", onClick: () => mark(r, true) }, "已蓋章 ✓")))))),
+      done.length > 0 && h("button", { className: "underline text-[13px] text-[var(--muted)] mt-3", onClick: () => setShowDone((v) => !v) }, showDone ? "收起已蓋章紀錄" : `看已蓋章紀錄（${done.length}）`),
+      showDone && h("div", { className: "space-y-1 mt-2" }, done.map((r) => h("div", { key: r.id, className: "flex justify-between text-[13px] text-[var(--muted)]" },
+        h("span", null, fmtTime(r.at), "　", r.name || r.code, "　", r.n, " 章"),
+        h("button", { className: "underline", onClick: () => mark(r, false) }, "改回待蓋"))))));
+};
+const StudentAdmin = () => {
+  const [list, setList] = useState(null);
+  const [name, setName] = useState("");
+  const [made, setMade] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => onSnapshot(studentsCol(), (s) => setList(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { console.error(e); setList("err"); }), []);
+  const newPin = () => String(Math.floor(1e3 + Math.random() * 9e3));
+  const create = async () => {
+    const nm = name.trim();
+    if (!nm) return alert("請先輸入孩子的暱稱");
+    const used = new Set((Array.isArray(list) ? list : []).map((x) => x.id));
+    let code = "";
+    for (let i = 0; i < 200 && (!code || used.has(code)); i++) code = "s" + String(Math.floor(100 + Math.random() * 900));
+    const pin = newPin();
+    setBusy(true);
+    try {
+      await setDoc(studentDoc(code), { name: nm, pinHash: await pinHash(code, pin), createdAt: Date.now() });
+      setMade({ code, pin, name: nm }); setName(""); setCopied(false);
+    } catch (e) { console.error(e); alert("建立失敗，請確認 Firebase 規則已加上。"); }
+    setBusy(false);
+  };
+  const reset = async (st) => {
+    if (!confirm(`要幫「${st.name}」重設密碼嗎？`)) return;
+    const pin = newPin();
+    try { await updateDoc(studentDoc(st.id), { pinHash: await pinHash(st.id, pin) }); setMade({ code: st.id, pin, name: st.name, reset: true }); setCopied(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    catch (e) { console.error(e); alert("重設失敗"); }
+  };
+  const remove = async (st) => {
+    if (!confirm(`確定要刪除「${st.name}」的帳號嗎？孩子的酥酥幣和紀錄會一起刪掉，不能復原。`)) return;
+    try { await deleteDoc(studentDoc(st.id)); } catch (e) { console.error(e); alert("刪除失敗"); }
+  };
+  const msg = made ? `【酥酥老師網站帳號】\n${made.name}\n代號：${made.code}\n密碼：${made.pin}\n登入後換手機也看得到酥酥幣，還可以換章！\n${SITE_URL}` : "";
+  const copy = async () => { try { await navigator.clipboard.writeText(msg); setCopied(true); } catch (e) { prompt("複製這段文字", msg); } };
+  const rows = Array.isArray(list) ? list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "zh-Hant")) : [];
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+  return h("div", { className: "hcard p-4 pt-5" },
+    h("span", { className: "tape sage", "aria-hidden": "true" }),
+    h(SecTitle, { icon: "\u{1F464}", color: "#9fb38a" }, "學生帳號"),
+    h("p", { className: "text-[13px] text-[var(--muted)] m-0 mb-3" }, "孩子用代號＋密碼登入酥酥老師家教網站，酥酥幣、點心卡、讀報紀錄會存到雲端。只寫暱稱就好，不要寫全名。"),
+    h("div", { className: "flex gap-2" },
+      h("input", { className: "inp flex-1", maxLength: 12, placeholder: "孩子的暱稱（例如：小明）", value: name, onChange: (e) => setName(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") create(); } }),
+      h("button", { className: "btn btn-pink shrink-0", disabled: busy, onClick: create }, busy ? "建立中…" : "新增")),
+    made && h("div", { className: "dcard p-4 mt-3 text-center", style: { background: "#fff8e6" } },
+      h("p", { className: "m-0 text-[14px] text-[var(--muted)]" }, made.reset ? "密碼已重設" : "帳號建好了", "：", made.name),
+      h("p", { className: "m-0 text-[24px] tracking-wider" }, "代號 ", h("b", { style: { fontWeight: 400, color: "var(--pink-dark)" } }, made.code), "　密碼 ", h("b", { style: { fontWeight: 400, color: "var(--pink-dark)" } }, made.pin)),
+      h("p", { className: "m-0 mt-1 text-[13px]", style: { color: "var(--seal)" } }, "密碼只會顯示這一次，忘記的話按「重設密碼」。"),
+      h("div", { className: "flex gap-2 justify-center mt-3" },
+        h("button", { className: "btn btn-pink !py-1.5 text-sm", onClick: copy }, copied ? "已複製 ✓" : "複製訊息（貼到 LINE）"),
+        h("button", { className: "btn !py-1.5 text-sm", onClick: () => setMade(null) }, "關閉"))),
+    list === null ? h("p", { className: "text-[var(--muted)] mt-3 mb-0" }, "讀取中…")
+    : list === "err" ? h("p", { className: "mt-3 mb-0", style: { color: "var(--seal)" } }, "讀不到學生帳號，可能是 Firebase 規則還沒加上。")
+    : rows.length === 0 ? h("p", { className: "text-[var(--muted)] mt-3 mb-0" }, "還沒有學生帳號。")
+    : h("div", { className: "space-y-2.5 mt-4" }, h("p", { className: "m-0 text-[13px] text-[var(--muted)]" }, "共 ", rows.length, " 個學生"), rows.map((st) => {
+      const m = st.summary || {};
+      const last = m.last ? (m.last === today ? "今天" : m.last.slice(5).replace("-", "/")) : "還沒登入";
+      return h("div", { key: st.id, className: "dcard p-3 text-[14px]" },
+        h("div", { className: "flex justify-between items-baseline gap-2" },
+          h("span", null, h("b", { style: { fontWeight: 400, fontSize: 17 } }, st.name), " ", h("span", { className: "text-[var(--muted)]" }, st.id)),
+          h("span", { className: "text-[12px] text-[var(--muted)] shrink-0" }, "最近來：", last)),
+        h("div", { className: "text-[13px] text-[var(--muted)] mt-1" }, "\u{1FA99} ", (m.coins || 0).toLocaleString(), "　\u{1F4F0} 讀報 ", m.reads || 0, " 份（全對 ", m.perfect || 0, "）　\u{1F9EE} 數學答對 ", m.math || 0, " 題　\u{1F370} 點心卡 ", m.cards || 0, " 張"),
+        h("div", { className: "flex gap-3 mt-1.5 text-[13px]" },
+          h("button", { className: "underline text-[var(--muted)]", onClick: () => reset(st) }, "重設密碼"),
+          h("button", { className: "underline", style: { color: "var(--seal)" }, onClick: () => remove(st) }, "刪除")));
+    })));
+};
 const AdminView = ({ user, isAdmin, rewards, settings, onExit }) => {
   const [editing, setEditing] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -1473,7 +1588,7 @@ const AdminView = ({ user, isAdmin, rewards, settings, onExit }) => {
     setShowSettings(false);
     setEditing(toForm(it));
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, className: "btn !px-3 !py-1 text-sm" }, "\u7DE8\u8F2F"), /* @__PURE__ */ React.createElement("button", { onClick: () => setDeleting(it), className: "btn !px-3 !py-1 text-sm", style: { color: "var(--seal)" } }, "\u522A\u9664")))))), /* @__PURE__ */ React.createElement(PinCard, null), /* @__PURE__ */ React.createElement(RedeemLog, null), deleting && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-50 flex items-center justify-center p-4", style: { background: "rgba(90,64,51,.35)" } }, /* @__PURE__ */ React.createElement("div", { className: "hcard p-6 pt-7 max-w-sm w-full" }, /* @__PURE__ */ React.createElement("span", { className: "tape", "aria-hidden": "true" }), /* @__PURE__ */ React.createElement("h3", { className: "text-[20px] font-normal m-0 mb-2", style: { color: "var(--pink-dark)" } }, "\u78BA\u5B9A\u8981\u522A\u9664\u55CE\uFF1F"), /* @__PURE__ */ React.createElement("p", { className: "text-[var(--muted)] text-[15px] mt-0 mb-5" }, "\u522A\u9664\u300C", deleting.name, "\u300D\u5F8C\u7121\u6CD5\u5FA9\u539F\u3002"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-3" }, /* @__PURE__ */ React.createElement("button", { onClick: () => setDeleting(null), className: "btn flex-1" }, "\u53D6\u6D88"), /* @__PURE__ */ React.createElement("button", { onClick: doDelete, className: "btn btn-pink flex-1" }, "\u78BA\u5B9A\u522A\u9664")))));
+  }, className: "btn !px-3 !py-1 text-sm" }, "\u7DE8\u8F2F"), /* @__PURE__ */ React.createElement("button", { onClick: () => setDeleting(it), className: "btn !px-3 !py-1 text-sm", style: { color: "var(--seal)" } }, "\u522A\u9664")))))), /* @__PURE__ */ React.createElement(StampQueue, null), /* @__PURE__ */ React.createElement(StudentAdmin, null), /* @__PURE__ */ React.createElement(PinCard, null), /* @__PURE__ */ React.createElement(RedeemLog, null), deleting && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-50 flex items-center justify-center p-4", style: { background: "rgba(90,64,51,.35)" } }, /* @__PURE__ */ React.createElement("div", { className: "hcard p-6 pt-7 max-w-sm w-full" }, /* @__PURE__ */ React.createElement("span", { className: "tape", "aria-hidden": "true" }), /* @__PURE__ */ React.createElement("h3", { className: "text-[20px] font-normal m-0 mb-2", style: { color: "var(--pink-dark)" } }, "\u78BA\u5B9A\u8981\u522A\u9664\u55CE\uFF1F"), /* @__PURE__ */ React.createElement("p", { className: "text-[var(--muted)] text-[15px] mt-0 mb-5" }, "\u522A\u9664\u300C", deleting.name, "\u300D\u5F8C\u7121\u6CD5\u5FA9\u539F\u3002"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-3" }, /* @__PURE__ */ React.createElement("button", { onClick: () => setDeleting(null), className: "btn flex-1" }, "\u53D6\u6D88"), /* @__PURE__ */ React.createElement("button", { onClick: doDelete, className: "btn btn-pink flex-1" }, "\u78BA\u5B9A\u522A\u9664")))));
 };
 const App = () => {
   const [user, setUser] = useState(null);
