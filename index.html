@@ -1423,6 +1423,8 @@ const fmtTime = (t) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 const h = React.createElement;
+const GRADES = [["g2", "二年級"], ["g3", "三年級"], ["g4", "四年級"], ["g5", "五年級"], ["g6", "六年級"], ["jh", "國中"]];
+const gname = (g) => (GRADES.find((x) => x[0] === g) || [0, "還沒設定"])[1];
 const StampQueue = () => {
   const [list, setList] = useState(null);
   const [showDone, setShowDone] = useState(false);
@@ -1461,6 +1463,7 @@ const StampQueue = () => {
 const StudentAdmin = () => {
   const [list, setList] = useState(null);
   const [name, setName] = useState("");
+  const [grade, setGrade] = useState("");
   const [made, setMade] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -1469,14 +1472,15 @@ const StudentAdmin = () => {
   const create = async () => {
     const nm = name.trim();
     if (!nm) return alert("請先輸入孩子的暱稱");
+    if (!grade) return alert("請選孩子的年級");
     const used = new Set((Array.isArray(list) ? list : []).map((x) => x.id));
     let code = "";
     for (let i = 0; i < 200 && (!code || used.has(code)); i++) code = "s" + String(Math.floor(100 + Math.random() * 900));
     const pin = newPin();
     setBusy(true);
     try {
-      await setDoc(studentDoc(code), { name: nm, pinHash: await pinHash(code, pin), createdAt: Date.now() });
-      setMade({ code, pin, name: nm }); setName(""); setCopied(false);
+      await setDoc(studentDoc(code), { name: nm, grade, pinHash: await pinHash(code, pin), createdAt: Date.now() });
+      setMade({ code, pin, name: nm, grade }); setName(""); setCopied(false);
     } catch (e) { console.error(e); alert("建立失敗，請確認 Firebase 規則已加上。"); }
     setBusy(false);
   };
@@ -1486,11 +1490,14 @@ const StudentAdmin = () => {
     try { await updateDoc(studentDoc(st.id), { pinHash: await pinHash(st.id, pin) }); setMade({ code: st.id, pin, name: st.name, reset: true }); setCopied(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
     catch (e) { console.error(e); alert("重設失敗"); }
   };
+  const changeGrade = async (st, g) => {
+    try { await updateDoc(studentDoc(st.id), { grade: g }); } catch (e) { console.error(e); alert("改年級失敗"); }
+  };
   const remove = async (st) => {
     if (!confirm(`確定要刪除「${st.name}」的帳號嗎？孩子的酥酥幣和紀錄會一起刪掉，不能復原。`)) return;
     try { await deleteDoc(studentDoc(st.id)); } catch (e) { console.error(e); alert("刪除失敗"); }
   };
-  const msg = made ? `【酥酥老師網站帳號】\n${made.name}\n代號：${made.code}\n密碼：${made.pin}\n登入後換手機也看得到酥酥幣，還可以換章！\n${SITE_URL}` : "";
+  const msg = made ? `【酥酥老師網站帳號】\n${made.name}${made.grade ? "（" + gname(made.grade) + "）" : ""}\n代號：${made.code}\n密碼：${made.pin}\n登入後換手機也看得到酥酥幣，還可以換章！\n${SITE_URL}` : "";
   const copy = async () => { try { await navigator.clipboard.writeText(msg); setCopied(true); } catch (e) { prompt("複製這段文字", msg); } };
   const rows = Array.isArray(list) ? list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "", "zh-Hant")) : [];
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
@@ -1499,6 +1506,7 @@ const StudentAdmin = () => {
     h(SecTitle, { icon: "\u{1F464}", color: "#9fb38a" }, "學生帳號"),
     h("p", { className: "text-[13px] text-[var(--muted)] m-0 mb-3" }, "孩子用代號＋密碼登入酥酥老師家教網站，酥酥幣、點心卡、讀報紀錄會存到雲端。只寫暱稱就好，不要寫全名。"),
     h("div", { className: "flex gap-2" },
+      h("select", { className: "inp", style: { width: "6.5em" }, value: grade, onChange: (e) => setGrade(e.target.value) }, h("option", { value: "" }, "年級"), GRADES.map(([v, t]) => h("option", { key: v, value: v }, t))),
       h("input", { className: "inp flex-1", maxLength: 12, placeholder: "孩子的暱稱（例如：小明）", value: name, onChange: (e) => setName(e.target.value), onKeyDown: (e) => { if (e.key === "Enter") create(); } }),
       h("button", { className: "btn btn-pink shrink-0", disabled: busy, onClick: create }, busy ? "建立中…" : "新增")),
     made && h("div", { className: "dcard p-4 mt-3 text-center", style: { background: "#fff8e6" } },
@@ -1520,6 +1528,7 @@ const StudentAdmin = () => {
           h("span", { className: "text-[12px] text-[var(--muted)] shrink-0" }, "最近來：", last)),
         h("div", { className: "text-[13px] text-[var(--muted)] mt-1" }, "\u{1FA99} ", (m.coins || 0).toLocaleString(), "　\u{1F4F0} 讀報 ", m.reads || 0, " 份（全對 ", m.perfect || 0, "）　\u{1F9EE} 數學答對 ", m.math || 0, " 題　\u{1F370} 點心卡 ", m.cards || 0, " 張"),
         h("div", { className: "flex gap-3 mt-1.5 text-[13px]" },
+          h("label", { className: "text-[var(--muted)]" }, "年級 ", h("select", { value: st.grade || "", onChange: (e) => changeGrade(st, e.target.value), style: { border: "1.5px solid var(--line)", borderRadius: 8, padding: "1px 4px", background: st.grade ? "#fff" : "#fff1ef" } }, h("option", { value: "", disabled: true }, "請選擇"), GRADES.map(([v, t]) => h("option", { key: v, value: v }, t)))),
           h("button", { className: "underline text-[var(--muted)]", onClick: () => reset(st) }, "重設密碼"),
           h("button", { className: "underline", style: { color: "var(--seal)" }, onClick: () => remove(st) }, "刪除")));
     })));
